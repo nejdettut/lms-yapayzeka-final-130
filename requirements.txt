@@ -1,0 +1,10 @@
+streamlit
+fastapi
+uvicorn
+pydantic
+sqlalchemy
+google-genai
+groq
+python-dotenv
+requests
+python-docx

@@ -1,0 +1,15 @@
+# Virtual Environment
+venv/
+env/
+ENV/
+.env
+__pycache__/
+*.pyc
+
+# Database (Optional: you might want to commit a blank db, but generally ignored)
+*.db
+*.sqlite3
+
+# Logs and Downloads
+*.log
+*.docx
