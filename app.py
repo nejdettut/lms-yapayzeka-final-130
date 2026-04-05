@@ -1,13 +1,11 @@
 import streamlit as st
-import requests
 import os
 from database import create_connection, get_all_courses, verify_user, add_user
 from dotenv import load_dotenv
 from export_utils import generate_word_document
+from ai_service import generate_course_content
 
 load_dotenv()
-
-API_URL = "http://localhost:8000/generate-course"
 
 st.set_page_config(page_title="AI Destekli LMS", layout="wide")
 
@@ -90,38 +88,30 @@ with tab1:
             st.warning("Lütfen konu ve hedef kitleyi doldurun!")
         else:
             with st.spinner(f"{model_choice} ile içerik üretiliyor, lütfen bekleyin..."):
-                payload = {
-                    "topic": topic,
-                    "target_audience": target_audience,
-                    "model_choice": model_choice.lower(),
-                    "api_key": "" # Empty as it will be fetched from the backend .env
-                }
-                
                 try:
-                    response = requests.post(API_URL, json=payload)
-                    if response.status_code == 200:
-                        data = response.json()
-                        st.success("Kurs başarıyla oluşturuldu!")
-                        st.markdown("### " + data["title"])
-                        st.markdown(data["content"])
-                        
-                        # Generate DOCX and show download button
-                        docx_file = generate_word_document(data["title"], data["content"])
-                        st.download_button(
-                            label="📄 Word Formatında İndir",
-                            data=docx_file,
-                            file_name=f"{topic.replace(' ', '_')}_Kursu.docx",
-                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                        )
-                        
-                    else:
-                        try:
-                            error_msg = response.json().get("detail", response.text)
-                        except:
-                            error_msg = response.text
-                        st.error(f"Hata: {response.status_code} - {error_msg}")
-                except requests.exceptions.ConnectionError:
-                    st.error("Bağlantı Hatası: FastAPI sunucusuna ulaşılamadı. Lütfen arka planda 'uvicorn ai_service:app --reload' komutunun çalıştığından emin olun.")
+                    title, content = generate_course_content(
+                        topic=topic,
+                        target_audience=target_audience,
+                        model_choice=model_choice.lower(),
+                        api_key=""
+                    )
+                    
+                    st.success("Kurs başarıyla oluşturuldu!")
+                    st.markdown("### " + title)
+                    st.markdown(content)
+                    
+                    # Generate DOCX and show download button
+                    docx_file = generate_word_document(title, content)
+                    st.download_button(
+                        label="📄 Word Formatında İndir",
+                        data=docx_file,
+                        file_name=f"{topic.replace(' ', '_')}_Kursu.docx",
+                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    )
+                except ValueError as ve:
+                    st.error(f"Hata: {str(ve)}")
+                except Exception as e:
+                    st.error(f"Beklenmeyen bir hata oluştu: {str(e)}")
 
 with tab2:
     st.subheader("Daha Önce Oluşturulan Kurslar")

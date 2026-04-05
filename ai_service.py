@@ -16,20 +16,17 @@ conn = create_connection()
 if conn is not None:
     create_table(conn)
 
-@app.post("/generate-course", response_model=CourseResponse)
-def generate_course(request: CourseRequest):
-    api_key = request.api_key
-    
+def generate_course_content(topic: str, target_audience: str, model_choice: str, api_key: str = ""):
     if not api_key:
-        api_key = os.environ.get(f"{request.model_choice.upper()}_API_KEY")
+        api_key = os.environ.get(f"{model_choice.upper()}_API_KEY")
         if not api_key:
-            raise HTTPException(status_code=400, detail=f"Lütfen {request.model_choice} için API Key sağlayın veya .env dosyasına ekleyin.")
+            raise ValueError(f"Lütfen {model_choice} için API Key sağlayın veya .env dosyasına ekleyin.")
 
-    prompt = f"Konu: {request.topic}\nHedef Kitle: {request.target_audience}\nLütfen bu hedef kitleye uygun detaylı bir eğitim müfredatı ve giriş seviyesi kurs içeriği oluştur."
+    prompt = f"Konu: {topic}\nHedef Kitle: {target_audience}\nLütfen bu hedef kitleye uygun detaylı bir eğitim müfredatı ve giriş seviyesi kurs içeriği oluştur."
     
     generated_text = ""
 
-    if request.model_choice.lower() == "gemini":
+    if model_choice.lower() == "gemini":
         try:
             client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
@@ -38,9 +35,9 @@ def generate_course(request: CourseRequest):
             )
             generated_text = response.text
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Gemini API hatası: {str(e)}")
+            raise ValueError(f"Gemini API hatası: {str(e)}")
 
-    elif request.model_choice.lower() == "groq":
+    elif model_choice.lower() == "groq":
         try:
             client = Groq(api_key=api_key)
             chat_completion = client.chat.completions.create(
@@ -58,14 +55,27 @@ def generate_course(request: CourseRequest):
             )
             generated_text = chat_completion.choices[0].message.content
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Groq API hatası: {str(e)}")
+            raise ValueError(f"Groq API hatası: {str(e)}")
     else:
-        raise HTTPException(status_code=400, detail="Geçersiz model seçimi. (gemini veya groq olmalı)")
+        raise ValueError("Geçersiz model seçimi. (gemini veya groq olmalı)")
 
     # Veritabanına kaydet
     conn = create_connection()
     if conn:
-        insert_course(conn, (request.topic, request.target_audience, generated_text))
+        insert_course(conn, (topic, target_audience, generated_text))
         conn.close()
 
-    return CourseResponse(title=f"{request.topic} Kursu", content=generated_text)
+    return f"{topic} Kursu", generated_text
+
+@app.post("/generate-course", response_model=CourseResponse)
+def generate_course(request: CourseRequest):
+    try:
+        title, content = generate_course_content(
+            topic=request.topic,
+            target_audience=request.target_audience,
+            model_choice=request.model_choice,
+            api_key=request.api_key or ""
+        )
+        return CourseResponse(title=title, content=content)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
