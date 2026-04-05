@@ -60,6 +60,16 @@ def verify_user(conn, username, password):
     user = cur.fetchone()
     return user is not None
 
+def add_user(conn, username, password):
+    try:
+        sql = ''' INSERT INTO users(username, password) VALUES(?,?) '''
+        cur = conn.cursor()
+        cur.execute(sql, (username, password))
+        conn.commit()
+        return True
+    except sqlite3.IntegrityError:
+        return False # Kullanıcı adı zaten var
+
 if __name__ == '__main__':
     # Dosya doğrudan çalıştırılırsa tabloyu kur.
     conn = create_connection()
